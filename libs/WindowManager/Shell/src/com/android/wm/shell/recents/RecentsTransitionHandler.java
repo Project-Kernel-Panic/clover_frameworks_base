@@ -1235,8 +1235,13 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                 }
                 final boolean isRootTask = taskInfo != null
                         && TransitionInfo.isIndependent(change, info);
-                final boolean isRecentsTask = mRecentsTask != null
-                        && mRecentsTask.equals(change.getContainer());
+                final boolean isRecentsTask = (mRecentsTask != null
+                        && mRecentsTask.equals(change.getContainer()))
+                        || (taskInfo != null && (taskInfo.taskId == mRecentsTaskId
+                                || (mRecentsTaskId != -1 && taskInfo.parentTaskId == mRecentsTaskId)
+                                || (mRecentsTask != null && change.getContainer() != null
+                                        && (taskInfo.topActivityType == ACTIVITY_TYPE_RECENTS
+                                                || taskInfo.topActivityType == ACTIVITY_TYPE_HOME))));
                 final boolean isLeafTask = leafTaskFilter.test(change);
                 // Assume that all task changes are interesting by default
                 boolean hasInterestingTaskChanges = isRootTask;
@@ -1297,8 +1302,12 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                                 "display change") /* action */);
                         return;
                     }
-                    // Don't consider stationary & non-leaf changes as changing apps.
-                    if (isLeafTask && !TransitionUtil.isStationary(change)) {
+                    if (isRecentsTask) {
+                        ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION,
+                                "[%d]   Non-interesting change in recents/home task=%d",
+                                mInstanceId, taskInfo != null ? taskInfo.taskId : -1);
+                        hasInterestingTaskChanges = false;
+                    } else if (isLeafTask && !TransitionUtil.isStationary(change)) {
                         hasChangingApp = true;
                         // Check if the changing app is moving to top and fullscreen. This handles
                         // the case where we moved from desktop to recents and launching a desktop
@@ -1315,8 +1324,11 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                             }
                             openingTasks.add(change);
                             openingTaskIsLeafs.add(1);
+                        } else {
+                            hasInterestingTaskChanges = false;
                         }
-                    } else if (isLeafTask && taskInfo.topActivityType == ACTIVITY_TYPE_HOME
+                    } else if (isLeafTask && taskInfo != null
+                            && taskInfo.topActivityType == ACTIVITY_TYPE_HOME
                             && !isRecentsTask) {
                         ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION,
                                 "[%d]   Opening home", mInstanceId);
@@ -1329,11 +1341,11 @@ public class RecentsTransitionHandler implements Transitions.TransitionHandler,
                         }
                         openingTasks.add(change);
                         openingTaskIsLeafs.add(1);
-                    } else if (isLeafTask) {
+                    } else {
                         ProtoLog.v(ShellProtoLogGroup.WM_SHELL_RECENTS_TRANSITION,
                                 "[%d]   Non-interesting change in task=%d", mInstanceId,
-                                taskInfo.taskId);
-                        // Otherwise this is "stationary", so consider it a non-interesting change
+                                taskInfo != null ? taskInfo.taskId : -1);
+                        // Otherwise this is "stationary" or non-leaf, so consider it a non-interesting change
                         hasInterestingTaskChanges = false;
                     }
                 }
