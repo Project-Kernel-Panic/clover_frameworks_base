@@ -64,9 +64,6 @@ constructor(
     }
 
     fun setVisible(isVisible: Boolean) {
-        if (isVisible && !deviceEntryInteractor.isDeviceEntered.value) {
-            return
-        }
         repository.updateVolumePanelState { it.copy(isVisible = isVisible) }
     }
 
@@ -79,7 +76,9 @@ constructor(
                     }
                     false
                 },
-                /* cancel = */ {},
+                /* cancel = */ {
+                    setVisible(false)
+                },
                 /* afterKeyguardGone = */ true,
             )
         }

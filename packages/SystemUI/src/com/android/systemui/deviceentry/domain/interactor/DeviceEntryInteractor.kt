@@ -51,6 +51,7 @@ import com.android.systemui.scene.domain.interactor.SceneBackInteractor
 import com.android.systemui.scene.domain.interactor.SceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.SceneFamilies
+import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.scene.shared.model.isKeyguardScene
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
@@ -191,7 +192,21 @@ constructor(
      * Note: This does not imply that the lockscreen is visible or not.
      */
     val isDeviceEntered: StateFlow<Boolean> by lazy {
-        combine(
+        if (!SceneContainerFlag.isEnabled) {
+            keyguardInteractor.isKeyguardShowing
+                .map { !it }
+                .logDiffsForTable(
+                    tableLogBuffer = tableLogBuffer.get(),
+                    columnName = "isDeviceEntered",
+                    initialValue = !keyguardInteractor.isKeyguardShowing.value,
+                )
+                .stateIn(
+                    scope = applicationScope,
+                    started = SharingStarted.Eagerly,
+                    initialValue = !keyguardInteractor.isKeyguardShowing.value,
+                )
+        } else {
+            combine(
                 // This flow emits true when the currentScene switches to Gone for the first time
                 // after having been on Lockscreen.
                 isDeviceEnteredDirectly,
@@ -211,6 +226,7 @@ constructor(
                 started = SharingStarted.Eagerly,
                 initialValue = false,
             )
+        }
     }
 
     /**
